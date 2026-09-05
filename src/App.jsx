@@ -1,7 +1,7 @@
 ﻿import { useState, useEffect, useCallback } from 'react'
 import {
   getToken, clearToken, authApi, ApiError,
-  leadsApi, callsApi,
+  leadsApi, callsApi, shiftsApi,
 } from './api'
 import {
   loadLocalState, saveLeads, saveCalls, saveScripts, saveNotes,
@@ -11,6 +11,7 @@ import {
 import Auth  from './components/Auth'
 import Shell from './components/Shell'
 import Toast from './components/Toast'
+import { ShiftClockModal } from './components/ShiftClock'
 import { SettingsProvider } from './contexts/SettingsContext'
 
 export default function App() {
@@ -25,6 +26,8 @@ export default function App() {
   const [scripts, setScripts] = useState(local.scripts)
   const [notes,   setNotes]   = useState(local.notes)
   const [theme,   setTheme]   = useState(local.theme || '')
+  const [shift, setShift] = useState(null)
+  const [shiftLoading, setShiftLoading] = useState(false)
 
   const [activePage,  setActivePage]  = useState('dashboard')
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -71,11 +74,21 @@ export default function App() {
     if (!user) return
     fetchLeads()
     fetchCalls()
+    shiftsApi.current().then(data => setShift(data.data?.activeShift || null)).catch(error => toast('Failed to load shift: ' + error.message, 'warn'))
     if (!scripts.length) {
       setScripts(DEFAULT_SCRIPTS)
       saveScripts(DEFAULT_SCRIPTS)
     }
   }, [user])  // eslint-disable-line react-hooks/exhaustive-deps
+
+  const clockIn = useCallback(async () => {
+    setShiftLoading(true)
+    try {
+      const data = await shiftsApi.clockIn()
+      setShift(data.data?.activeShift || null)
+      toast('Shift started.')
+    } catch (error) { toast(error.message, 'warn') } finally { setShiftLoading(false) }
+  }, [toast])
 
   async function fetchLeads(params = {}) {
     try {
@@ -109,6 +122,7 @@ export default function App() {
     setUser(null)
     setLeads([])
     setCalls([])
+    setShift(null)
     setActivePage('dashboard')
   }, [])
 
@@ -266,9 +280,12 @@ export default function App() {
             toast={toast}
             onRefreshLeads={fetchLeads}
             onRefreshCalls={fetchCalls}
+            shift={shift}
+            onShift={setShift}
           />
         )}
         <Toast msg={toastMsg.msg} type={toastMsg.type} msgKey={toastMsg.key} />
+        <ShiftClockModal user={user} shift={shift} onClockIn={clockIn} busy={shiftLoading} />
       </>
     </SettingsProvider>
   )
@@ -328,4 +345,3 @@ function mapLeadStatus(s) {
 function mapCallStatus(s) {
   return ({ answered: 'interested', missed: 'no-answer', no_answer: 'no-answer' })[s] || s || 'no-answer'
 }
-

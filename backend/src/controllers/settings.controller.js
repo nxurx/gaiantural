@@ -14,7 +14,9 @@ const getSettings = asyncHandler(async (req, res) => {
   }
 
   const settings = await Settings.getGlobal();
-  sendSuccess(res, { data: settings });
+  const data = settings.toObject();
+  data.discord = { enabled: settings.discord.enabled };
+  sendSuccess(res, { data });
 });
 
 /**
@@ -44,7 +46,11 @@ const updateSettings = asyncHandler(async (req, res) => {
   
   allowedKeys.forEach(key => {
     if (req.body[key] !== undefined) {
-      updates[key] = req.body[key];
+      // Webhook destinations are server-only deployment secrets. Settings can
+      // enable/disable notifications but can never change their destination.
+      updates[key] = key === 'discord'
+        ? { enabled: req.body.discord.enabled !== false }
+        : req.body[key];
     }
   });
 
@@ -160,6 +166,17 @@ const sendNotification = asyncHandler(async (req, res) => {
   sendSuccess(res, { message: 'Discord notification sent', data: result });
 });
 
+const sendTeamNote = asyncHandler(async (req, res) => {
+  const note = String(req.body.note || '').trim();
+  if (!note) throw new ApiError(400, 'A note is required.');
+  const result = await sendDiscordNotification('Team Note', {
+    name: 'Internal note', company: 'G.A.I.A.', phone: '', email: '', website: '',
+    industry: '', source: 'scripts', status: 'new', tags: [], customFields: {}, enrichment: {},
+  }, req.user, { notes: note });
+  if (!result.sent) throw new ApiError(400, result.reason || 'Discord notification failed');
+  sendSuccess(res, { message: 'Team note sent.' });
+});
+
 module.exports = {
   getSettings,
   getMySettings,
@@ -168,5 +185,6 @@ module.exports = {
   clearUserOverride,
   testDiscord,
   sendNotification,
+  sendTeamNote,
 };
 

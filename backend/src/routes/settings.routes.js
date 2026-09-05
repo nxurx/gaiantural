@@ -16,5 +16,6 @@ router.patch('/overrides', authorizeAdmin, settingsController.setUserOverride);
 router.delete('/overrides', authorizeAdmin, settingsController.clearUserOverride);
 router.post('/test-discord', authorizeAdmin, settingsController.testDiscord);
 router.post('/notify', settingsController.sendNotification);
+router.post('/team-note', settingsController.sendTeamNote);
 
 module.exports = router;

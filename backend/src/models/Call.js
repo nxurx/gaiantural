@@ -13,6 +13,12 @@ const callSchema = new mongoose.Schema(
       ref: 'Lead',
       default: null,
     },
+    shift: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Shift',
+      default: null,
+      index: true,
+    },
     duration: {
       type: Number, // in seconds
       required: [true, 'Duration is required'],
@@ -22,6 +28,12 @@ const callSchema = new mongoose.Schema(
       type: String,
       enum: ['answered', 'missed', 'no_answer'],
       required: [true, 'Call status is required'],
+      index: true,
+    },
+    outcome: {
+      type: String,
+      enum: ['interested', 'not-interested', 'no-answer', 'voicemail', 'callback', 'skipped', 'wrong-number'],
+      default: null,
       index: true,
     },
     notes: {

@@ -1,5 +1,6 @@
 ﻿import { useState } from 'react'
-import { PB, sendDiscord } from '../../utils'
+import { PB } from '../../utils'
+import { settingsApi } from '../../api'
 
 const CORE_PRINCIPLES = [
   'Always maintain control of the frame',
@@ -82,7 +83,7 @@ export default function Scripts({ scripts, notes, onScripts, onNotes, toast, use
   async function saveGeneralNotes() {
     if (!notes.trim()) { toast('Nothing to send.', 'warn'); return }
     setNoteStatus('Sending...')
-    const ok = await sendDiscord(`**Green. - Team Notes**\n**Rep:** ${user}\n**Time:** ${new Date().toLocaleString()}\n\n${notes}`)
+    const ok = await settingsApi.teamNote(notes).then(() => true).catch(() => false)
     setNoteStatus(ok ? 'Sent \u2713' : 'Saved')
     toast(ok ? 'Notes sent to Discord.' : 'Saved locally.', ok ? 'green' : 'warn')
   }

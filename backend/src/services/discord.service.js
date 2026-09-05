@@ -1,5 +1,3 @@
-const Settings = require('../models/Settings');
-
 function clean(value, fallback = 'Not provided') {
   if (value === null || value === undefined || value === '') return fallback;
   if (Array.isArray(value)) return value.length ? value.join(', ') : fallback;
@@ -40,9 +38,8 @@ function leadEmbed(action, lead, actor, extra = {}) {
   };
 }
 
-async function sendDiscordNotification(action, lead, actor, extra = {}) {
-  // Hardcoded Discord webhook URL
-  const webhookUrl = 'https://discord.com/api/webhooks/1485239612203859998/LPGKqGbjz3M0xJeoFPjbLDy8CxkPn5q9Nbc6e4kgaLyf_eZbm1blQE2O10IH-8rSx8Sc';
+async function postWebhook(webhookUrl, embeds) {
+  if (!webhookUrl) return { sent: false, reason: 'Discord webhook is not configured on the server.' };
 
   try {
     const response = await fetch(webhookUrl, {
@@ -50,7 +47,7 @@ async function sendDiscordNotification(action, lead, actor, extra = {}) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         username: 'Green G.A.I.A.',
-        embeds: [leadEmbed(action, lead, actor, extra)],
+        embeds,
       }),
     });
 
@@ -66,4 +63,45 @@ async function sendDiscordNotification(action, lead, actor, extra = {}) {
   }
 }
 
-module.exports = { sendDiscordNotification, leadEmbed };
+async function sendDiscordNotification(action, lead, actor, extra = {}) {
+  const embed = leadEmbed(action, lead, actor, extra);
+  // The notes endpoint uses this dedicated secret. No webhook is ever read
+  // from the client, database settings, or API request body.
+  return postWebhook(process.env.GAIA_DISCORD_NOTES_WEBHOOK, [embed]);
+}
+
+function duration(seconds) {
+  const safe = Math.max(0, Number(seconds) || 0);
+  return `${Math.floor(safe / 3600)}h ${Math.floor((safe % 3600) / 60)}m`;
+}
+
+async function sendShiftNotification(action, agent, shift) {
+  const fields = [
+    { name: 'Agent', value: clean(agent?.username), inline: true },
+    { name: 'Shift status', value: clean(shift.status), inline: true },
+    { name: 'Clock-in', value: clean(new Date(shift.startedAt).toISOString()), inline: true },
+    { name: 'Elapsed shift', value: duration(shift.elapsedSeconds), inline: true },
+    { name: 'Net working time', value: duration(shift.netWorkingSeconds), inline: true },
+    { name: 'Break used / remaining', value: `${duration(shift.breakUsedSeconds)} / ${duration(shift.breakRemainingSeconds)}`, inline: true },
+    { name: 'CSV / queue time', value: duration(shift.csvSeconds), inline: true },
+    { name: 'Leads assigned / completed / remaining', value: `${shift.leadsAssigned || 0} / ${shift.leadsCompleted || 0} / ${shift.leadsRemaining || 0}`, inline: false },
+    { name: 'Calls attempted / connected / unanswered', value: `${shift.callsAttempted || 0} / ${shift.callsConnected || 0} / ${shift.unansweredCalls || 0}`, inline: false },
+    { name: 'Yes / No / callbacks', value: `${shift.yes || 0} / ${shift.no || 0} / ${shift.callbacks || 0}`, inline: true },
+    { name: 'Conversion / contact rate', value: `${shift.conversionRate || 0}% / ${shift.contactRate || 0}%`, inline: true },
+  ];
+  if (shift.breaks?.length) {
+    fields.push({ name: 'Break activity', value: shift.breaks.map((item, index) => `#${index + 1}: ${new Date(item.startedAt).toISOString()} — ${item.endedAt ? duration(item.durationSeconds) : 'active'}`).join('\n').slice(0, 1024), inline: false });
+  }
+  if (shift.queueSessions?.length) {
+    fields.push({ name: 'CSV / queue sessions', value: shift.queueSessions.map((item, index) => `#${index + 1}: ${new Date(item.startedAt).toISOString()} — ${item.endedAt ? duration(item.durationSeconds) : 'active'} (${item.leadCount || 0} leads)`).join('\n').slice(0, 1024), inline: false });
+  }
+  if (shift.endedAt) fields.push({ name: 'Clock-out', value: new Date(shift.endedAt).toISOString(), inline: true });
+  return postWebhook(process.env.GAIA_DISCORD_SHIFT_WEBHOOK, [{
+    title: `G.A.I.A. ${action}`,
+    color: action.includes('End') ? 0x4db8ff : 0x3ecf6a,
+    timestamp: new Date().toISOString(),
+    fields,
+  }]);
+}
+
+module.exports = { sendDiscordNotification, sendShiftNotification, leadEmbed };

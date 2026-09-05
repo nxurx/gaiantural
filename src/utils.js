@@ -290,19 +290,6 @@ export function genFacts(biz) {
   return facts;
 }
 
-export async function sendDiscord(content) {
-  const hook = localStorage.getItem('gs_webhook') || DEFAULT_WEBHOOK;
-  if (!hook || !hook.includes('discord.com/api/webhooks')) return false;
-  try {
-    const r = await fetch(hook, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content, username: 'Green. G.A.I.A.' }),
-    });
-    return r.ok;
-  } catch { return false; }
-}
-
 export function copyToClipboard(text, onSuccess) {
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(onSuccess).catch(() => fallbackCopy(text, onSuccess));
@@ -391,4 +378,3 @@ export const DEFAULT_SCRIPTS = [
   { title: 'Voicemail',               type: 'Voicemail',         content: "Hey [Name], this is [Your Name] from Green. We work with [niche] businesses helping them capture more leads with AI voice agents and review automation. Call me back at [number]." },
   { title: 'Soft Close',              type: 'Closing',           content: "Would it be crazy to take 10 minutes and see if this actually makes sense for you?" },
 ];
-

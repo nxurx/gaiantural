@@ -62,7 +62,6 @@ const schemas = {
   // Settings validation
   updateSettings: Joi.object({
     discord: Joi.object({
-      webhookUrl: Joi.string().uri().allow(''),
       enabled: Joi.boolean(),
     }),
     calendly: Joi.object({

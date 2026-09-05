@@ -9,5 +9,6 @@ router.use('/analytics', require('./analytics.routes'));
 router.use('/settings', require('./settings.routes'));
 router.use('/scraper', require('./scraper.routes'));
 router.use('/csv-lists', require('./csv-lists.routes'));
+router.use('/shifts', require('./shifts.routes'));
 
 module.exports = router;

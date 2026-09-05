@@ -1,5 +1,5 @@
 ﻿import { useState, useEffect, useCallback } from 'react'
-import { analyticsApi, usersApi } from '../../api'
+import { analyticsApi, usersApi, shiftsApi } from '../../api'
 
 const OUTCOME_COLORS = {
   interested:       'var(--g)',
@@ -18,6 +18,27 @@ const OUTCOME_COLORS = {
   no_answer:        'var(--y)',
 }
 
+function duration(seconds = 0) {
+  const safe = Math.max(0, Number(seconds) || 0)
+  return `${Math.floor(safe / 3600)}h ${Math.floor((safe % 3600) / 60)}m`
+}
+
+function ShiftOperations({ shifts }) {
+  const active = shifts.filter(shift => shift.status === 'active')
+  const totalWorking = shifts.reduce((sum, shift) => sum + (shift.netWorkingSeconds || 0), 0)
+  const totalBreak = shifts.reduce((sum, shift) => sum + (shift.breakUsedSeconds || 0), 0)
+  return <div className="card mb" style={{ padding: 14 }}>
+    <div className="section-head"><div className="section-title">Agent Shift Operations</div><span style={{ fontSize: 11, color: 'var(--g)' }}>{active.length} active now</span></div>
+    <div className="g4 mb" style={{ gap: 8 }}>
+      <div className="q-stat"><div className="q-stat-label">Monthly shifts</div><div className="q-stat-val">{shifts.length}</div></div>
+      <div className="q-stat"><div className="q-stat-label">Working time</div><div className="q-stat-val">{duration(totalWorking)}</div></div>
+      <div className="q-stat"><div className="q-stat-label">Break time</div><div className="q-stat-val">{duration(totalBreak)}</div></div>
+      <div className="q-stat"><div className="q-stat-label">CSV / queue time</div><div className="q-stat-val">{duration(shifts.reduce((sum, shift) => sum + (shift.csvSeconds || 0), 0))}</div></div>
+    </div>
+    {!shifts.length ? <div style={{ fontSize: 12, opacity: .55 }}>No shifts recorded this month.</div> : <div style={{ overflowX: 'auto' }}><table className="leads-table"><thead><tr><th>Agent</th><th>Status</th><th>Clock-in</th><th>Shift</th><th>Net work</th><th>Break</th><th>CSV</th><th>Leads</th><th>Calls</th><th>Conversion</th></tr></thead><tbody>{shifts.slice(0, 30).map(shift => <tr key={shift._id}><td>{shift.agent?.username || 'Unknown'}</td><td><span style={{ color: shift.status === 'active' ? 'var(--g)' : 'var(--text)' }}>{shift.status}</span></td><td>{new Date(shift.startedAt).toLocaleString()}</td><td>{duration(shift.elapsedSeconds)}</td><td>{duration(shift.netWorkingSeconds)}</td><td>{duration(shift.breakUsedSeconds)}</td><td>{duration(shift.csvSeconds)}</td><td>{shift.leadsCompleted || 0}/{shift.leadsAssigned || 0}</td><td>{shift.callsAttempted || 0}</td><td>{shift.conversionRate || 0}%</td></tr>)}</tbody></table></div>}
+  </div>
+}
+
 export default function Analytics({ leads, calls, userObj, toast }) {
   const [overview,       setOverview]       = useState(null)
   const [loading,        setLoading]        = useState(false)
@@ -28,6 +49,7 @@ export default function Analytics({ leads, calls, userObj, toast }) {
   const [agentStats,     setAgentStats]     = useState(null)
   const [agentLists,     setAgentLists]     = useState([])
   const [agentLoading,   setAgentLoading]   = useState(false)
+  const [shiftOverview,  setShiftOverview]  = useState(null)
 
   const isAdmin = userObj?.role === 'admin'
 
@@ -47,6 +69,11 @@ export default function Analytics({ leads, calls, userObj, toast }) {
         setError(e.message)
         setLoading(false)
       })
+  }, [isAdmin])
+
+  useEffect(() => {
+    if (!isAdmin) return
+    shiftsApi.admin().then(result => setShiftOverview(result.data)).catch(error => console.error('Failed to load shift analytics:', error))
   }, [isAdmin])
 
   // â”€â”€ Fetch agents list (admin) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -168,6 +195,8 @@ export default function Analytics({ leads, calls, userObj, toast }) {
           Loading analytics...
         </div>
       )}
+
+      {isAdmin && <ShiftOperations shifts={shiftOverview?.shifts || []} />}
 
       {/* â”€â”€ Top stat row â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <div className="g4 mb">

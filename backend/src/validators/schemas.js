@@ -61,6 +61,7 @@ const createCallSchema = {
       .allow(null),
     duration: Joi.number().integer().min(0).required(),
     status: Joi.string().valid('answered', 'missed', 'no_answer').required(),
+    outcome: Joi.string().valid('interested', 'not-interested', 'no-answer', 'voicemail', 'callback', 'skipped', 'wrong-number').optional(),
     notes: Joi.string().max(1000).optional().allow(''),
   }),
 };

@@ -4,8 +4,9 @@ import {
   copyToClipboard, getPlaybookOpeners, PB,
   addLeadsFromRows, getGoogleVoiceCallUrl,
 } from '../../utils'
-import { usersApi, callsApi, leadsApi, settingsApi } from '../../api'
+import { usersApi, callsApi, leadsApi, settingsApi, shiftsApi } from '../../api'
 import { useSettings } from '../../contexts/SettingsContext'
+import { ShiftStatusPanel } from '../ShiftClock'
 import CalendlyEmbed from '../CalendlyEmbed'
 import AppointmentConfirm from '../AppointmentConfirm'
 
@@ -510,12 +511,14 @@ function MyLists({ userObj, leads, onLeads, toast }) {
 }
 
 // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-export default function Queue({ leads, calls, clocks, onLeads, onCalls, onAddFiles, onActivity, onPreview, toast, user, userObj }) {
+export default function Queue({ leads, calls, clocks, onLeads, onCalls, onAddFiles, onActivity, onPreview, toast, user, userObj, shift, onShift }) {
   const { settings } = useSettings()
   const fileRef = useRef()
   const [showAppointmentConfirm, setShowAppointmentConfirm] = useState(false)
   const [lastLeadForAppointment, setLastLeadForAppointment] = useState(null)
   const [showKeyboardShortcuts, setShowKeyboardShortcuts] = useState(false)
+  const [shiftBusy, setShiftBusy] = useState(false)
+  const [pendingImport, setPendingImport] = useState(null)
 
   const uncalled     = leads.filter(l => l.status === 'uncalled')
   const calledLeads  = leads.filter(l => ['interested', 'not-interested', 'no-answer', 'voicemail', 'callback', 'wrong-number'].includes(l.status))
@@ -566,8 +569,33 @@ export default function Queue({ leads, calls, clocks, onLeads, onCalls, onAddFil
   }, [currentBiz]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function handleFiles(e) {
-    onAddFiles(e.target.files)
+    const selected = e.target.files
+    if (selected?.length) setPendingImport({ before: leads.length, files: selected.length })
+    onAddFiles(selected)
     e.target.value = ''
+  }
+
+  useEffect(() => {
+    if (!pendingImport || !shift || shift.activeSession || leads.length <= pendingImport.before) return
+    shiftsApi.startQueue({ csvCount: pendingImport.files, leadCount: leads.length - pendingImport.before, source: 'csv_import' })
+      .then(data => { onShift(data.data?.activeShift || shift); toast('CSV imported and call queue session started.') })
+      .catch(error => toast(`CSV imported, but queue session was not started: ${error.message}`, 'warn'))
+      .finally(() => setPendingImport(null))
+  }, [leads.length, pendingImport, shift, onShift, toast])
+
+  async function changeShift(action) {
+    setShiftBusy(true)
+    try {
+      const data = await action()
+      onShift(data.data?.activeShift || null)
+      toast(data.message || 'Shift updated.')
+    } catch (error) { toast(error.message, 'warn') } finally { setShiftBusy(false) }
+  }
+
+  async function clockOut() {
+    if (!confirm('End shift? You must have no active break or CSV/call queue session.')) return
+    setShiftBusy(true)
+    try { const data = await shiftsApi.clockOut(); onShift(null); toast(data.message || 'Shift ended.') } catch (error) { toast(error.message, 'warn') } finally { setShiftBusy(false) }
   }
 
   function shuffle() {
@@ -627,6 +655,7 @@ export default function Queue({ leads, calls, clocks, onLeads, onCalls, onAddFil
       const callPayload = {
         duration: 0,
         status:   outcomeToCallStatus(outcome),
+        outcome,
         notes:    notes || undefined,
         lead:     persistedLeadId || undefined,
       }
@@ -647,6 +676,10 @@ export default function Queue({ leads, calls, clocks, onLeads, onCalls, onAddFil
         console.warn('Failed to update lead status on backend:', err.message)
       }
     }
+
+    if (shift) {
+      shiftsApi.current().then(data => onShift(data.data?.activeShift || shift)).catch(() => {})
+    }
   }
 
   return (
@@ -662,6 +695,15 @@ export default function Queue({ leads, calls, clocks, onLeads, onCalls, onAddFil
               : `${uncalled.length} targets remaining. ${calledLeads.length} calls made. Keep pushing, boss.`}
         </span>
       </div>
+
+      {userObj?.role === 'agent' && <ShiftStatusPanel
+        shift={shift}
+        busy={shiftBusy}
+        onStartBreak={() => changeShift(shiftsApi.startBreak)}
+        onEndBreak={() => changeShift(shiftsApi.endBreak)}
+        onEndQueue={() => changeShift(shiftsApi.endQueue)}
+        onClockOut={clockOut}
+      />}
 
       {/* Stats bar */}
       <div className="queue-stats mb">
@@ -832,4 +874,3 @@ export default function Queue({ leads, calls, clocks, onLeads, onCalls, onAddFil
     </div>
   )
 }
-

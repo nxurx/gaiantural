@@ -1,4 +1,5 @@
 const Call = require('../models/Call');
+const Shift = require('../models/Shift');
 const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess } = require('../utils/apiResponse');
@@ -9,7 +10,8 @@ const { buildDateFilter, parsePagination } = require('../utils/queryHelpers');
  * Agent logs a call (always tied to the authenticated agent).
  */
 const createCall = asyncHandler(async (req, res) => {
-  const call = await Call.create({ ...req.body, agent: req.user._id });
+  const activeShift = await Shift.findOne({ agent: req.user._id, status: 'active' }).select('_id');
+  const call = await Call.create({ ...req.body, agent: req.user._id, shift: activeShift?._id || null });
 
   sendSuccess(res, {
     statusCode: 201,

@@ -111,6 +111,17 @@ export const callsApi = {
   create: (body)        => req('POST', '/calls', body),
 }
 
+export const shiftsApi = {
+  current:    ()       => req('GET',  '/shifts/current'),
+  clockIn:    ()       => req('POST', '/shifts/clock-in'),
+  startBreak: ()       => req('POST', '/shifts/breaks/start'),
+  endBreak:   ()       => req('POST', '/shifts/breaks/end'),
+  startQueue: (body)   => req('POST', '/shifts/queue/start', body),
+  endQueue:   ()       => req('POST', '/shifts/queue/end'),
+  clockOut:   ()       => req('POST', '/shifts/clock-out'),
+  admin:      ()       => req('GET',  '/shifts/admin/overview'),
+}
+
 // ── Analytics (admin only) ────────────────────────────────────────────────────
 export const analyticsApi = {
   overview:  (params = {})    => req('GET', '/analytics/overview?' + new URLSearchParams(params)),
@@ -126,6 +137,7 @@ export const settingsApi = {
   clearUserOverride: (body)   => req('DELETE', '/settings/overrides', body),
   testDiscord:   (webhookUrl)  => req('POST', '/settings/test-discord', { webhookUrl }),
   notify:        (body)        => req('POST', '/settings/notify', body),
+  teamNote:      (note)        => req('POST', '/settings/team-note', { note }),
 }
 
 // ── Scraper (Admin only) ───────────────────────────────────────────────────────

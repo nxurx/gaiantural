@@ -133,7 +133,9 @@ settingsSchema.statics.getGlobal = async function () {
 settingsSchema.methods.getForUser = function (userId) {
   const overrides = this.userOverrides.get(userId.toString()) || {};
   return {
-    discord: { ...this.discord, ...overrides.discord },
+    // Webhook destinations are deployment secrets and must never be exposed
+    // through API responses, including to administrators.
+    discord: { enabled: overrides.discord?.enabled ?? this.discord.enabled },
     calendly: { ...this.calendly, ...overrides.calendly },
     callQueue: { ...this.callQueue, ...overrides.callQueue },
     leadRouting: { ...this.leadRouting, ...overrides.leadRouting },

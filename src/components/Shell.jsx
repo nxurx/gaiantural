@@ -19,6 +19,7 @@ export default function Shell({
   onLeads, onCalls, onScripts, onNotes, onAddFiles,
   activity, onActivity, toast,
   onRefreshLeads, onRefreshCalls,
+  shift, onShift,
 }) {
   const [clocks, setClocks] = useState(() => TZS.map(tz => ({ ...tz, time: fmtTime(tz.z), open: isOpen(tz.z) })))
   const [previewUrl, setPreviewUrl] = useState(null)
@@ -42,6 +43,7 @@ export default function Shell({
                  onLeads={onLeads} onCalls={onCalls} onAddFiles={onAddFiles}
                  onActivity={onActivity} onPreview={setPreviewUrl}
                  toast={toast} user={user} userObj={userObj}
+                 shift={shift} onShift={onShift}
                />,
     leads:     <Leads leads={leads} onLeads={onLeads} onAddFiles={onAddFiles} onPreview={setPreviewUrl} toast={toast} userObj={userObj} onRefreshLeads={onRefreshLeads} />,
     filter:    <Filter leads={leads} onLeads={onLeads} onNav={onNav} toast={toast} />,
